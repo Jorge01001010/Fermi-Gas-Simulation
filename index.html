@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3ee">
+  <title>Fermi Gas | Occupation Simulator</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f5f3ee;
+      --card: #fffefa;
+      --ink: #202c36;
+      --muted: #687681;
+      --line: #e2e3dd;
+      --blue: #28669b;
+      --blue-soft: #dbe9f2;
+      --coral: #d45d4d;
+      --gold: #dcad57;
+      --green: #557a67;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .page { width: min(1120px, calc(100% - 36px)); margin: 0 auto; padding: 36px 0 28px; }
+    header { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin: 0 2px 25px; }
+    .eyebrow { margin: 0 0 9px; color: var(--green); font-size: 11px; font-weight: 750; letter-spacing: .15em; text-transform: uppercase; }
+    h1 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: clamp(34px, 5vw, 49px); font-weight: 500; letter-spacing: -.04em; line-height: 1.04; }
+    .intro { max-width: 360px; margin: 0 0 3px; color: var(--muted); font-size: 14px; line-height: 1.65; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 286px; gap: 16px; align-items: stretch; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 5px 22px #34424b08; }
+    .chart-card { min-width: 0; padding: 21px 22px 15px; }
+    .chart-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; }
+    h2 { margin: 0; font-size: 15px; font-weight: 680; letter-spacing: -.01em; }
+    .chart-subtitle { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
+    .live { display: inline-flex; align-items: center; gap: 7px; color: var(--green); font-size: 11px; font-weight: 700; white-space: nowrap; }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: #64a17d; box-shadow: 0 0 0 3px #64a17d20; }
+    canvas { display: block; width: 100%; height: 430px; margin-top: 9px; }
+    .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 19px; padding: 6px 3px 1px; color: var(--muted); font-size: 11px; }
+    .legend-item { display: inline-flex; align-items: center; gap: 7px; }
+    .swatch { width: 15px; height: 9px; border-radius: 2px; background: var(--blue-soft); border: 1px solid #8fb4ce; }
+    .swatch.dots { width: 8px; height: 8px; border: 0; border-radius: 50%; background: var(--coral); }
+    .swatch.line { height: 0; border: 0; border-top: 2px dashed var(--coral); border-radius: 0; background: none; }
+    .controls { padding: 21px 20px 17px; }
+    .controls h2 { margin-bottom: 5px; }
+    .controls-intro { margin: 0 0 23px; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .control { margin-bottom: 21px; }
+    .control-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+    label { color: #46535e; font-size: 12px; font-weight: 600; }
+    output { color: var(--blue); font-size: 13px; font-variant-numeric: tabular-nums; font-weight: 720; }
+    input[type="range"] { display: block; width: 100%; height: 5px; margin: 0; border-radius: 8px; appearance: none; background: #e2e6e2; cursor: pointer; accent-color: var(--blue); }
+    input[type="range"]::-webkit-slider-thumb { width: 15px; height: 15px; border: 3px solid var(--card); border-radius: 50%; appearance: none; background: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
+    input[type="range"]::-moz-range-thumb { width: 10px; height: 10px; border: 3px solid var(--card); border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
+    .bounds { display: flex; justify-content: space-between; margin-top: 8px; color: #929b9f; font-size: 10px; }
+    .divider { height: 1px; margin: 2px 0 15px; background: var(--line); }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-bottom: 17px; }
+    .stat { padding: 11px 10px; border-radius: 8px; background: #f5f6f1; }
+    .stat-label { display: block; margin-bottom: 4px; color: var(--muted); font-size: 10px; }
+    .stat-value { color: var(--ink); font-size: 17px; font-variant-numeric: tabular-nums; font-weight: 700; }
+    .buttons { display: flex; gap: 8px; }
+    button { min-height: 37px; flex: 1; border: 1px solid #d6ddd9; border-radius: 7px; background: var(--card); color: #40515d; font: inherit; font-size: 11px; font-weight: 650; cursor: pointer; transition: background .15s, border-color .15s, transform .15s; }
+    button:hover { border-color: #96adba; background: #f7faf9; }
+    button:active { transform: translateY(1px); }
+    button:focus-visible, input:focus-visible { outline: 3px solid #6ca1c544; outline-offset: 3px; }
+    button.primary { border-color: var(--blue); background: var(--blue); color: white; }
+    button.primary:hover { background: #205a8a; }
+    .note { margin: 15px 0 0; color: #828d91; font-size: 10px; line-height: 1.55; }
+    footer { display: flex; justify-content: space-between; gap: 15px; margin: 16px 3px 0; color: #89928f; font-size: 10px; }
+    @media (max-width: 760px) {
+      .page { width: min(100% - 26px, 560px); padding-top: 25px; }
+      header { display: block; margin-bottom: 18px; }
+      .intro { margin-top: 11px; }
+      .layout { grid-template-columns: 1fr; gap: 12px; }
+      canvas { height: min(68vw, 390px); min-height: 260px; }
+      .controls-intro { margin-bottom: 18px; }
+      .controls { padding: 19px; }
+      .control { margin-bottom: 18px; }
+      footer { padding-bottom: 5px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <div>
+        <p class="eyebrow">Statistical mechanics · Interactive model</p>
+        <h1>Fermi gas</h1>
+      </div>
+      <p class="intro">Watch particles settle into energy levels, then explore how temperature reshapes their distribution.</p>
+    </header>
+
+    <section class="layout" aria-label="Fermi gas simulation">
+      <div class="card chart-card">
+        <div class="chart-heading">
+          <div>
+            <h2>Energy level occupation</h2>
+            <p class="chart-subtitle">A Monte Carlo simulation alongside the Fermi–Dirac prediction</p>
+          </div>
+          <span class="live"><span class="live-dot" aria-hidden="true"></span><span id="runState">Running</span></span>
+        </div>
+        <canvas id="chart" role="img" aria-label="Chart of average, instantaneous, and theoretical particle occupancy by energy level"></canvas>
+        <div class="legend" aria-label="Chart legend">
+          <span class="legend-item"><span class="swatch" aria-hidden="true"></span>Running average</span>
+          <span class="legend-item"><span class="swatch dots" aria-hidden="true"></span>Instantaneous state</span>
+          <span class="legend-item"><span class="swatch line" aria-hidden="true"></span>Fermi–Dirac theory</span>
+        </div>
+      </div>
+
+      <aside class="card controls" aria-labelledby="controlsTitle">
+        <h2 id="controlsTitle">Simulation controls</h2>
+        <p class="controls-intro">Change the system, or pause to inspect its current distribution.</p>
+
+        <div class="control">
+          <div class="control-top"><label for="temperature">Temperature (kT)</label><output id="temperatureValue" for="temperature">22.0</output></div>
+          <input id="temperature" type="range" min="0.1" max="100" step="0.1" value="22" aria-label="Temperature, kT">
+          <div class="bounds"><span>0.1</span><span>100</span></div>
+        </div>
+        <div class="control">
+          <div class="control-top"><label for="particles">Particles</label><output id="particlesValue" for="particles">45</output></div>
+          <input id="particles" type="range" min="5" max="100" step="1" value="45" aria-label="Number of particles">
+          <div class="bounds"><span>5</span><span>100</span></div>
+        </div>
+
+        <div class="divider"></div>
+        <div class="stats" aria-live="polite">
+          <div class="stat"><span class="stat-label">Energy levels</span><span class="stat-value">100</span></div>
+          <div class="stat"><span class="stat-label">Samples averaged</span><span class="stat-value" id="sampleCount">0</span></div>
+        </div>
+        <div class="buttons">
+          <button class="primary" id="pauseButton" type="button">Pause</button>
+          <button id="resetButton" type="button">Reset average</button>
+        </div>
+        <p class="note">Each frame performs 200 attempted particle moves. A change to either slider begins a fresh average.</p>
+      </aside>
+    </section>
+
+    <footer><span>Each level can hold one fermion (Pauli exclusion).</span><span>100 discrete energy levels</span></footer>
+  </main>
+
+  <script>
+    "use strict";
+    (() => {
+      const LEVEL_COUNT = 100;
+      const MOVES_PER_FRAME = 200;
+      const canvas = document.getElementById("chart");
+      const ctx = canvas.getContext("2d");
+      const temperature = document.getElementById("temperature");
+      const particles = document.getElementById("particles");
+      const temperatureValue = document.getElementById("temperatureValue");
+      const particlesValue = document.getElementById("particlesValue");
+      const sampleCount = document.getElementById("sampleCount");
+      const pauseButton = document.getElementById("pauseButton");
+      const resetButton = document.getElementById("resetButton");
+      const runState = document.getElementById("runState");
+      const levels = Array.from({ length: LEVEL_COUNT }, (_, i) => i);
+
+      let particleCount = Number(particles.value);
+      let kT = Number(temperature.value);
+      let state = new Uint8Array(LEVEL_COUNT);
+      let occupancyTotal = new Float64Array(LEVEL_COUNT);
+      let samples = 0;
+      let running = true;
+      let lastTime = 0;
+
+      function initializeState() {
+        state.fill(0);
+        for (let i = 0; i < particleCount; i++) state[i] = 1;
+      }
+      function resetAverage() {
+        occupancyTotal.fill(0);
+        samples = 0;
+        sampleCount.textContent = "0";
+      }
+      function step() {
+        for (let i = 0; i < MOVES_PER_FRAME; i++) {
+          let old = Math.floor(Math.random() * LEVEL_COUNT);
+          while (!state[old]) old = Math.floor(Math.random() * LEVEL_COUNT);
+          const next = Math.floor(Math.random() * LEVEL_COUNT);
+          if (state[next] && next !== old) continue;
+          const energyChange = next - old;
+          if (energyChange <= 0 || Math.random() < Math.exp(-energyChange / kT)) {
+            state[old] = 0;
+            state[next] = 1;
+          }
+        }
+        for (let i = 0; i < LEVEL_COUNT; i++) occupancyTotal[i] += state[i];
+        samples++;
+        sampleCount.textContent = samples.toLocaleString();
+      }
+      function theoryCurve() {
+        let low = -10;
+        let high = LEVEL_COUNT + 10;
+        let chemicalPotential = 0;
+        for (let i = 0; i < 60; i++) {
+          chemicalPotential = (low + high) / 2;
+          let predictedCount = 0;
+          for (const level of levels) predictedCount += 1 / (Math.exp((level - chemicalPotential) / kT) + 1);
+          if (predictedCount > particleCount) high = chemicalPotential;
+          else low = chemicalPotential;
+        }
+        return levels.map(level => 1 / (Math.exp((level - chemicalPotential) / kT) + 1));
+      }
+      function draw() {
+        const rect = canvas.getBoundingClientRect();
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        const width = Math.max(1, rect.width);
+        const height = Math.max(1, rect.height);
+        const pixelWidth = Math.round(width * ratio);
+        const pixelHeight = Math.round(height * ratio);
+        if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+          canvas.width = pixelWidth;
+          canvas.height = pixelHeight;
+        }
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+
+        const compact = width < 500;
+        const plot = { left: compact ? 41 : 53, right: width - 12, top: 20, bottom: height - (compact ? 44 : 48) };
+        const plotWidth = plot.right - plot.left;
+        const plotHeight = plot.bottom - plot.top;
+        const x = level => plot.left + (level + 0.5) / LEVEL_COUNT * plotWidth;
+        const y = value => plot.bottom - value * plotHeight;
+
+        ctx.font = `${compact ? 9 : 10}px ui-sans-serif, system-ui, sans-serif`;
+        ctx.textBaseline = "middle";
+        ctx.lineWidth = 1;
+        for (let tick = 0; tick <= 1.0001; tick += 0.2) {
+          const py = y(tick);
+          ctx.strokeStyle = tick === 0 ? "#aeb8b6" : "#e8eae5";
+          ctx.beginPath(); ctx.moveTo(plot.left, py); ctx.lineTo(plot.right, py); ctx.stroke();
+          ctx.fillStyle = "#78848a";
+          ctx.textAlign = "right";
+          ctx.fillText(tick.toFixed(1), plot.left - 8, py);
+        }
+
+        const stepWidth = plotWidth / LEVEL_COUNT;
+        const barWidth = Math.max(1, stepWidth * 0.72);
+        if (samples > 0) {
+          ctx.fillStyle = "#dbe9f2";
+          ctx.strokeStyle = "#9abbd0";
+          ctx.lineWidth = Math.min(1, stepWidth * 0.12);
+          for (let i = 0; i < LEVEL_COUNT; i++) {
+            const avg = occupancyTotal[i] / samples;
+            if (avg <= 0) continue;
+            const bx = x(i) - barWidth / 2;
+            const by = y(avg);
+            ctx.fillRect(bx, by, barWidth, plot.bottom - by);
+            if (stepWidth > 5) ctx.strokeRect(bx, by, barWidth, plot.bottom - by);
+          }
+        }
+
+        const theory = theoryCurve();
+        ctx.save();
+        ctx.strokeStyle = "#d45d4d";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        theory.forEach((value, i) => i === 0 ? ctx.moveTo(x(i), y(value)) : ctx.lineTo(x(i), y(value)));
+        ctx.stroke();
+        ctx.restore();
+
+        const dotRadius = Math.max(1.6, Math.min(3, stepWidth * 0.35));
+        ctx.fillStyle = "#d45d4d";
+        for (let i = 0; i < LEVEL_COUNT; i++) {
+          if (!state[i]) continue;
+          ctx.beginPath();
+          ctx.arc(x(i), y(0.5), dotRadius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = "#53616a";
+        ctx.font = `500 ${compact ? 9 : 10}px ui-sans-serif, system-ui, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        const xTicks = compact ? [0, 25, 50, 75, 99] : [0, 20, 40, 60, 80, 99];
+        for (const tick of xTicks) ctx.fillText(String(tick), x(tick), plot.bottom + 8);
+
+        ctx.save();
+        ctx.translate(compact ? 12 : 15, plot.top + plotHeight / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = `500 ${compact ? 9 : 10}px ui-sans-serif, system-ui, sans-serif`;
+        ctx.fillText("Occupancy probability", 0, 0);
+        ctx.restore();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "bottom";
+        ctx.fillText("Energy level", plot.left + plotWidth / 2, height - 1);
+      }
+      function animate(time) {
+        if (running && time - lastTime >= 50) {
+          step();
+          lastTime = time;
+        }
+        draw();
+        window.requestAnimationFrame(animate);
+      }
+
+      temperature.addEventListener("input", () => {
+        kT = Number(temperature.value);
+        temperatureValue.value = kT.toFixed(1);
+        temperatureValue.textContent = kT.toFixed(1);
+        resetAverage();
+      });
+      particles.addEventListener("input", () => {
+        particleCount = Number(particles.value);
+        particlesValue.value = String(particleCount);
+        particlesValue.textContent = String(particleCount);
+        initializeState();
+        resetAverage();
+      });
+      pauseButton.addEventListener("click", () => {
+        running = !running;
+        pauseButton.textContent = running ? "Pause" : "Resume";
+        runState.textContent = running ? "Running" : "Paused";
+        lastTime = 0;
+      });
+      resetButton.addEventListener("click", resetAverage);
+      initializeState();
+      new ResizeObserver(draw).observe(canvas);
+      window.requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
